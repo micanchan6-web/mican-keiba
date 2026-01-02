@@ -1,0 +1,1256 @@
+<script>
+// Deleted: JS inlined into templates/index.html
+
+/* This file was removed from runtime usage. All script logic has been
+   embedded directly into `templates/index.html` so the repository
+   can focus on HTML and Python sources.
+*/
+
+// 画面切り替え
+function showScreen(screenName) {
+    // すべての画面を非表示
+    const mainMenu = document.getElementById('main-menu');
+    const trainingScreen = document.getElementById('training-screen');
+    const settingsScreen = document.getElementById('settings');
+    
+    // すべての画面を非表示にしてhiddenクラスを追加
+    if (mainMenu) {
+        mainMenu.style.display = 'none';
+        mainMenu.classList.add('hidden');
+    }
+    if (trainingScreen) {
+        trainingScreen.style.display = 'none';
+        trainingScreen.classList.add('hidden');
+    }
+    if (settingsScreen) {
+        settingsScreen.style.display = 'none';
+        settingsScreen.classList.add('hidden');
+    }
+    
+    if (screenName === 'menu' || screenName === 'main-menu') {
+        if (mainMenu) {
+            mainMenu.style.display = 'flex';
+            mainMenu.classList.remove('hidden');
+        }
+    } else if (screenName === 'settings') {
+        if (settingsScreen) {
+            settingsScreen.style.display = 'block';
+            settingsScreen.classList.remove('hidden');
+        }
+    } else if (screenName === 'training') {
+        const sessionId = getSessionId();
+        fetch(`/api/horse?session_id=${sessionId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.horse === null) {
+                    showMessage('先に馬を購入してください', 'error');
+                    showScreen('buy');
+                } else {
+                    if (trainingScreen) {
+                        trainingScreen.style.display = 'grid';
+                        trainingScreen.classList.remove('hidden');
+                    }
+                    updateUI(data);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showMessage('データの読み込みに失敗しました', 'error');
+            });
+    } else if (screenName === 'buy') {
+        showBuyHorseModal();
+        document.getElementById('main-menu').style.display = 'flex';
+    } else if (screenName === 'breed') {
+        showBreedModal();
+    }
+}
+
+// セッションIDの取得・保存
+function getSessionId() {
+    let sessionId = localStorage.getItem('keiba_session_id');
+    if (!sessionId) {
+        sessionId = generateSessionId();
+        localStorage.setItem('keiba_session_id', sessionId);
+    }
+    return sessionId;
+}
+
+function generateSessionId() {
+    return Array.from({length: 16}, () => 
+        Math.floor(Math.random() * 16).toString(16)
+    ).join('');
+}
+
+function setSessionId(sessionId) {
+    localStorage.setItem('keiba_session_id', sessionId);
+}
+
+// ゲームデータの読み込み
+function loadGameData() {
+    const sessionId = getSessionId();
+    fetch(`/api/horse?session_id=${sessionId}`)
+        .then(response => response.json())
+        .then((data) => {
+            if (data.session_id) {
+                setSessionId(data.session_id);
+            }
+            // メインメニューを表示
+            showScreen('menu');
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showMessage('データの読み込みに失敗しました', 'error');
+        });
+}
+
+// UI更新
+function updateUI(gameData) {
+    console.log('updateUI called with:', gameData); // デバッグ用
+    const horse = gameData.horse;
+    
+    console.log('updateUI called, horse:', horse); // デバッグ用
+    
+    if (!horse) {
+        console.log('No horse, hiding retire button'); // デバッグ用
+        return; // 馬がいない場合は何もしない
+    }
+    
+    // 馬の基本情報
+    console.log('Setting horse name to:', horse.name); // デバッグ用
+    document.getElementById('horse-name').textContent = horse.name;
+    
+    // 性別バッジ
+    const genderBadge = document.getElementById('horse-gender');
+    genderBadge.textContent = horse.gender === '牡' ? '牡馬' : '牝馬';
+    
+    // レース成績
+    const raceRecord = document.getElementById('race-record');
+    raceRecord.textContent = `${horse.wins || 0}勝/${horse.races || 0}戦`;
+    
+    // レース回数表示
+    const raceCount = document.getElementById('race-count');
+    if (raceCount) {
+        raceCount.textContent = horse.races || 0;
+    }
+    
+    // 調教可能状態表示
+    const canTrain = document.getElementById('can-train');
+    if (canTrain) {
+        canTrain.textContent = horse.can_train ? 'はい' : 'いいえ';
+    }
+    
+    // レースクラス表示（勝利数に基づいて動的に決定）
+    const raceClass = document.getElementById('race-class');
+    if (raceClass) {
+        let currentRaceClass = '新馬戦';
+        const wins = horse.wins || 0;
+        const races = horse.races || 0;
+        
+        if (wins === 0 && races === 0) {
+            currentRaceClass = '新馬戦';
+        } else if (wins === 0) {
+            currentRaceClass = '未勝利戦';
+        } else if (wins >= 15) {
+            currentRaceClass = 'G1';
+        } else if (wins >= 12) {
+            currentRaceClass = 'G2';
+        } else if (wins >= 9) {
+            currentRaceClass = 'G3';
+        } else if (wins >= 6) {
+            currentRaceClass = 'OP';
+        } else if (wins >= 3) {
+            currentRaceClass = '3勝クラス';
+        } else if (wins >= 2) {
+            currentRaceClass = '2勝クラス';
+        } else if (wins >= 1) {
+            currentRaceClass = '1勝クラス';
+        }
+        
+        raceClass.textContent = currentRaceClass;
+    }
+    
+    // 引退ボタンの表示制御
+    const horseActions = document.querySelector('.horse-actions');
+    console.log('Horse actions element:', horseActions); // デバッグ用
+    if (horseActions) {
+        horseActions.style.display = 'block';
+        console.log('Retire button shown'); // デバッグ用
+    } else {
+        console.log('Horse actions element not found!'); // デバッグ用
+    }
+    
+    // ステータス更新（上限200に対応）
+    updateStat('speed', horse.stats?.スピード || 0, 200);
+    updateStat('stamina', horse.stats?.スタミナ || 0, 200);
+    updateStat('corner', horse.stats?.コーナー || 0, 200);
+    updateStat('breakthrough', horse.stats?.馬群突破 || 0, 200);
+    updateStat('fighting-spirit', horse.stats?.勝負根性 || 0, 200);
+    updateStat('burst', horse.stats?.瞬発力 || 0, 200);
+    
+    // 総合値の表示（小数点以下1桁）
+    const totalElement = document.getElementById('total-value');
+    if (totalElement) {
+        // 基本総合値を表示（レアリティボーナス除く）
+        const baseOverall = horse.overall || horse.initial_overall || 0;
+        totalElement.textContent = Math.min(baseOverall, 30.0).toFixed(1);
+    }
+    
+    // 隠しパラメータの表示
+    updateHiddenParameters(horse);
+}
+
+// 隠しパラメータ表示更新
+function updateHiddenParameters(horse) {
+    const hiddenParams = horse.hidden_params || {};
+    
+    // レアリティ表示
+    const rarityDisplay = document.getElementById('rarity-display');
+    if (rarityDisplay) {
+        const rarity = hiddenParams.rarity || 'ノーマル';
+        const rarityDisplayName = hiddenParams.rarity_display || rarity;
+        rarityDisplay.textContent = rarityDisplayName;
+        
+        // レアリティバッジのクラス設定
+        rarityDisplay.className = 'rarity-badge';
+        const rarityClass = rarity.toLowerCase().replace('ノーマル', 'normal').replace('ウルトラレア', 'ur').replace('スーパースーパーレア', 'ssr').replace('スーパーレア', 'sr').replace('レア', 'r');
+        rarityDisplay.classList.add(rarityClass);
+    }
+    
+    // 総合力ボーナス表示
+    const bonusDisplay = document.getElementById('bonus-display');
+    if (bonusDisplay) {
+        const bonus = hiddenParams.total_bonus || 0;
+        bonusDisplay.textContent = `+${bonus}`;
+    }
+    
+    // 実効総合力表示
+    const effectiveOverallDisplay = document.getElementById('effective-overall-display');
+    if (effectiveOverallDisplay) {
+        const effectiveOverall = hiddenParams.effective_overall || horse.effective_overall || (horse.overall + (hiddenParams.total_bonus || 0));
+        effectiveOverallDisplay.textContent = effectiveOverall.toFixed(1);
+    }
+    
+    // 基本総合力表示
+    const baseOverallDisplay = document.getElementById('base-overall-display');
+    if (baseOverallDisplay) {
+        const baseOverall = hiddenParams.base_overall || horse.overall || horse.initial_overall || 0;
+        baseOverallDisplay.textContent = baseOverall.toFixed(1);
+    }
+    
+}
+
+// ステータスバー更新
+function updateStat(statName, value, maxValue = 100) {
+    const bar = document.getElementById(`${statName}-bar`);
+    const valueSpan = document.getElementById(`${statName}-value`);
+    
+    if (bar && valueSpan) {
+        const percentage = (value / maxValue) * 100;
+        bar.style.width = `${percentage}%`;
+        valueSpan.textContent = Math.round(value);
+    }
+}
+
+// トレーニング実行
+function train(type) {
+    const typeNames = {
+        'スピード': 'スピード練習',
+        'スタミナ': 'スタミナ練習',
+        'コーナー': 'コーナー練習',
+        '馬群突破': '馬群突破練習',
+        '勝負根性': '勝負根性練習',
+        '瞬発力': '瞬発力練習'
+    };
+    
+    const sessionId = getSessionId();
+    
+    fetch('/api/train', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+            type: type,
+            session_id: sessionId
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => { throw err; });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.session_id) {
+            setSessionId(data.session_id);
+        }
+        
+        // 新しいAPI仕様に合わせてデータ構造を調整
+        const gameData = {
+            day: data.day,
+            horse: data.horse
+        };
+        updateUI(gameData);
+        
+        // 調教結果メッセージを表示
+        if (data.message) {
+            addLog(data.message, 'training');
+            showMessage(data.message, 'success');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        const message = error.error || 'トレーニングに失敗しました';
+        showMessage(message, 'error');
+        addLog(message, 'warning');
+    });
+}
+
+// レースモーダルを表示
+function showRaceModal() {
+    const sessionId = getSessionId();
+    
+    fetch(`/api/available_races?session_id=${sessionId}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('レース情報レスポンス:', data); // デバッグ用
+            if (data.available_races && Array.isArray(data.available_races)) {
+                if (data.available_races.length > 0) {
+                    displayRaceList(data.available_races);
+                    document.getElementById('race-modal').style.display = 'block';
+                } else {
+                    showMessage('出走可能なレースがありません', 'error');
+                }
+            } else {
+                showMessage('レース情報を取得できませんでした', 'error');
+                console.error('無効なレスポンス:', data);
+            }
+        })
+        .catch(error => {
+            console.error('レース情報取得エラー:', error);
+            showMessage('レース情報を取得できませんでした', 'error');
+        });
+}
+
+// レースモーダルを閉じる
+function closeRaceModal() {
+    document.getElementById('race-modal').style.display = 'none';
+    // ステップをリセット
+    document.getElementById('race-condition-step').style.display = 'block';
+    document.getElementById('race-distance-step').style.display = 'none';
+}
+
+// レース一覧を表示
+function displayRaceList(races) {
+    const raceList = document.getElementById('race-list');
+    raceList.innerHTML = '';
+    
+    races.forEach(race => {
+        const raceItem = document.createElement('div');
+        raceItem.className = 'race-item';
+        raceItem.innerHTML = `
+            <div class="race-header">
+                <h3>${race.name}</h3>
+                <span class="race-grade">${getGradeText(race.grade)}</span>
+            </div>
+            <div class="race-prizes">
+                <span>1着: ${race.base_prize[0].toLocaleString()}円</span>
+                <span>2着: ${race.base_prize[1].toLocaleString()}円</span>
+                <span>3着: ${race.base_prize[2].toLocaleString()}円</span>
+            </div>
+            <button class="enter-race-btn" onclick="selectRaceCondition('${race.name}')">この条件を選択</button>
+        `;
+        raceList.appendChild(raceItem);
+    });
+}
+
+// グレード表示テキスト
+function getGradeText(grade) {
+    switch(grade) {
+        case 'maiden': return '未勝利';
+        case 'allowance': return '条件戦';
+        case 'open': return 'オープン';
+        case 'graded': return '重賞';
+        default: return '';
+    }
+}
+
+// 選択されたレース条件を保持する変数
+let selectedRaceCondition = null;
+
+// レース条件選択
+function selectRaceCondition(raceName) {
+    selectedRaceCondition = raceName;
+    
+    // ステップ1を非表示、ステップ2を表示
+    document.getElementById('race-condition-step').style.display = 'none';
+    document.getElementById('race-distance-step').style.display = 'block';
+    
+    // 距離選択肢を生成
+    generateDistanceOptions();
+}
+
+// 距離選択肢を生成（1000m-3600mからランダムで4つ）
+function generateDistanceOptions() {
+    const distanceList = document.getElementById('distance-list');
+    distanceList.innerHTML = '';
+    
+    // 100m刻みで距離リストを作成
+    const allDistances = [];
+    for (let i = 1000; i <= 3600; i += 100) {
+        allDistances.push(i);
+    }
+    
+    // ランダムで4つ選択
+    const selectedDistances = [];
+    const tempDistances = [...allDistances];
+    
+    for (let i = 0; i < 4; i++) {
+        const randomIndex = Math.floor(Math.random() * tempDistances.length);
+        selectedDistances.push(tempDistances[randomIndex]);
+        tempDistances.splice(randomIndex, 1);
+    }
+    
+    // 距離順にソート
+    selectedDistances.sort((a, b) => a - b);
+    
+    // 距離選択肢を表示
+    selectedDistances.forEach(distance => {
+        const distanceItem = document.createElement('div');
+        distanceItem.className = 'distance-item';
+        distanceItem.onclick = () => enterRaceWithDistance(selectedRaceCondition, distance);
+        
+        const category = getDistanceCategory(distance);
+        
+        distanceItem.innerHTML = `
+            <div class="distance-value">${distance}m</div>
+            <div class="distance-category">${category}</div>
+        `;
+        
+        distanceList.appendChild(distanceItem);
+    });
+}
+
+// 距離カテゴリーを取得
+function getDistanceCategory(distance) {
+    if (distance <= 1200) return 'スプリント';
+    if (distance <= 1600) return 'マイル';
+    if (distance <= 2400) return '中距離';
+    return '長距離';
+}
+
+// 距離選択からレース条件選択に戻る
+function backToRaceConditions() {
+    document.getElementById('race-distance-step').style.display = 'none';
+    document.getElementById('race-condition-step').style.display = 'block';
+    selectedRaceCondition = null;
+}
+
+// 距離を指定してレースに出走
+function enterRaceWithDistance(raceName, distance) {
+    closeRaceModal();
+    
+    const sessionId = getSessionId();
+    const requestData = {
+        race_name: raceName,
+        distance: distance,
+        session_id: sessionId
+    };
+    
+    console.log('レース出走リクエスト:', requestData);
+    
+    fetch('/api/enter_race', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestData)
+    })
+    .then(response => {
+        console.log('enter_race HTTP status:', response.status, 'ok:', response.ok);
+        return response.text().then(text => {
+            // サーバーの生レスポンスをログに出す
+            console.log('enter_race raw response text:', text);
+
+            // JSONとしてパースを試みる。失敗した場合はテキストをmessageとして返す
+            try {
+                const parsed = JSON.parse(text);
+                // 正常/エラー双方の形式に対応するため、統一されたオブジェクトを返す
+                if (!response.ok) {
+                    // サーバーエラー時、可能であれば error/message を抽出
+                    const errMsg = parsed && (parsed.error || parsed.message) ? (parsed.error || parsed.message) : `HTTP ${response.status}`;
+                    return { success: false, message: errMsg, raw: parsed };
+                }
+                return parsed;
+            } catch (err) {
+                // JSONパースに失敗
+                console.warn('Non-JSON response for enter_race:', err);
+                const msg = text && text.length > 0 ? text : (`HTTP ${response.status}`);
+                return { success: response.ok, message: msg };
+            }
+        });
+    })
+    .then(data => {
+        console.log('レース出走APIレスポンス:', data);
+        if (data && data.success) {
+            showMessage(data.message || '出走完了', 'success');
+            // ゲームデータの更新
+            if (data.game_data) updateGameData(data.game_data);
+        } else {
+            console.warn('enter_race returned failure:', data);
+            const msg = data && data.message ? data.message : 'レース出走に失敗しました';
+            showMessage(msg, 'error');
+        }
+    })
+    .catch(error => {
+        console.error('レース出走エラー:', error);
+        const msg = (error && error.message) ? error.message : 'レース出走中にエラーが発生しました';
+        showMessage(msg, 'error');
+    });
+}
+
+// レース実行（従来の関数は距離なし用として保持）
+function enterRace(selectedRace) {
+    const sessionId = getSessionId();
+    
+    if (!selectedRace) {
+        showMessage('レースを選択してください', 'error');
+        return;
+    }
+
+    fetch('/api/race', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            session_id: sessionId,
+            race_class: selectedRace
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => { throw err; });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.session_id) {
+            setSessionId(data.session_id);
+        }
+        
+        // 新しいAPI仕様に合わせてデータ構造を調整
+        const gameData = {
+            day: data.day,
+            horse: data.horse
+        };
+        updateUI(gameData);
+        
+        const result = data.result;
+        const medals = ['🥇', '🥈', '🥉'];
+        const medal = result.position <= 3 ? medals[result.position - 1] : '📍';
+        
+        let message = `【${result.race_class}】 レース結果: ${medal} ${result.position}着！`;
+        
+        // クラス昇格メッセージ
+        if (result.promotion) {
+            message += `\n🎉 ${result.promotion}`;
+        }
+        
+        // G1特別報酬メッセージ
+        if (result.g1_reward) {
+            message += `\n🏆 ${result.g1_reward}`;
+        }
+        
+        addLog(message, result.position <= 3 ? 'success' : 'race');
+        showMessage(message, result.position <= 3 ? 'success' : 'info');
+        
+        // モーダルを閉じる
+        closeRaceModal();
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        const message = error.error || 'レース出走に失敗しました';
+        showMessage(message, 'error');
+        addLog(message, 'warning');
+    });
+}
+
+// ログ追加
+function addLog(text, type = 'info') {
+    const logDiv = document.getElementById('log');
+    const entry = document.createElement('div');
+    entry.className = `log-entry ${type}`;
+    
+    const now = new Date();
+    const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
+    
+    entry.innerHTML = `<strong>[${timeStr}]</strong> ${text}`;
+    logDiv.insertBefore(entry, logDiv.firstChild);
+    
+    // ログが多くなりすぎたら古いものを削除
+    while (logDiv.children.length > 50) {
+        logDiv.removeChild(logDiv.lastChild);
+    }
+}
+
+// メッセージ表示
+function showMessage(text, type = 'info') {
+    const messageDiv = document.getElementById('message');
+    messageDiv.textContent = text;
+    messageDiv.className = `message ${type}`;
+    
+    setTimeout(() => {
+        messageDiv.classList.add('hidden');
+    }, 3000);
+}
+
+// ゲームリセット
+function resetGame() {
+    if (!confirm('ゲームをリセットしますか？全てのデータが失われます。')) {
+        return;
+    }
+    
+    console.log('Resetting game...'); // デバッグ用
+    
+    const sessionId = getSessionId();
+    
+    // サーバー側のセッションデータを削除
+    fetch('/api/reset', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            session_id: sessionId
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        console.log('Server reset successful'); // デバッグ用
+        // localStorageをクリア
+        localStorage.clear();
+        // ページをリロードして完全に初期化
+        location.reload();
+    })
+    .catch(error => {
+        console.error('Reset error:', error);
+        // エラーでもlocalStorageをクリアしてリロード
+        localStorage.clear();
+        location.reload();
+    });
+}
+
+// 馬購入モーダル表示
+function showBuyHorseModal() {
+    document.getElementById('buy-horse-modal').classList.add('show');
+}
+
+function hideBuyHorseModal() {
+    document.getElementById('buy-horse-modal').classList.remove('show');
+    showScreen('menu');
+}
+
+// 馬タイプ選択
+function selectHorseType(type) {
+    selectedHorseType = type;
+    
+    // すべての選択を解除
+    document.querySelectorAll('.horse-option').forEach(option => {
+        option.classList.remove('selected');
+    });
+    
+    // クリックされた要素を選択
+    event.currentTarget.classList.add('selected');
+}
+
+// 馬購入確定
+function confirmBuyHorse() {
+    if (!selectedHorseType) {
+        showMessage('馬のタイプを選択してください', 'error');
+        return;
+    }
+    
+    const horseName = document.getElementById('horse-name-field').value.trim();
+    const sessionId = getSessionId();
+    
+    // 冠名設定を取得
+    loadPrefixSettings();
+    
+    const requestData = {
+        session_id: sessionId,
+        name: horseName,
+        horse_type: selectedHorseType
+    };
+    
+    // 馬名が空で冠名設定がある場合はサーバーに設定を送信
+    if (!horseName && prefixSettings.enabled) {
+        requestData.prefix = prefixSettings.prefix;
+        requestData.position = prefixSettings.position;
+    }
+    
+    fetch('/api/buy_horse', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestData)
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => { throw err; });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.session_id) {
+            setSessionId(data.session_id);
+        }
+        hideBuyHorseModal();
+        showScreen('training');
+        
+        // 新しいAPI仕様に合わせてデータ構造を調整
+        const gameData = {
+            day: data.game_data.day,
+            horse: data.game_data.horse
+        };
+        updateUI(gameData);
+        addLog(data.message, 'success');
+        showMessage(data.message, 'success');
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        const message = error.error || '馬の購入に失敗しました';
+        showMessage(message, 'error');
+    });
+}
+
+// 馬を引退させる
+// 馬を引退させる
+function retireHorse() {
+    console.log('retireHorse called'); // デバッグ用
+    if (!confirm('本当に引退させますか？引退後は牧場で繁殖に使用できます。')) {
+        return;
+    }
+    
+    const sessionId = getSessionId();
+    console.log('Retiring horse with session:', sessionId); // デバッグ用
+    
+    fetch('/api/retire_horse', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            session_id: sessionId
+        })
+    })
+    .then(response => {
+        console.log('Response status:', response.status); // デバッグ用
+        if (!response.ok) {
+            return response.json().then(err => { throw err; });
+        }
+        return response.json();
+    })
+    .then(data => {
+        console.log('Retire success:', data); // デバッグ用
+        if (data.session_id) {
+            setSessionId(data.session_id);
+        }
+        addLog(data.message, 'success');
+        showMessage(data.message, 'success');
+        
+        // 引退後、繁殖入りの確認
+        setTimeout(() => {
+            if (confirm('繁殖で新しい馬を生産しますか？')) {
+                showBreedModal();
+            } else {
+                // メニューに戻る
+                showScreen('menu');
+            }
+        }, 500);
+    })
+    .catch(error => {
+        console.error('Retire error:', error);
+        const message = error.error || '引退に失敗しました';
+        showMessage(message, 'error');
+        addLog(message, 'error');
+    });
+}
+
+// 繁殖モーダルを表示
+let selectedStallion = null;
+let selectedMare = null;
+
+function showBreedModal() {
+    const sessionId = getSessionId();
+    
+    fetch(`/api/horse?session_id=${sessionId}`)
+        .then(response => response.json())
+        .then(data => {
+            const stallions = data.stallions || [];
+            const broodmares = data.broodmares || [];
+            
+            if (stallions.length === 0 || broodmares.length === 0) {
+                showMessage('種牡馬と繁殖牝馬の両方が必要です。最低でもオスとメスを1頭ずつ引退させてください。', 'error');
+                showScreen('menu');
+                return;
+            }
+            
+            // 種牡馬リストを表示
+            const stallionList = document.getElementById('stallion-list');
+            stallionList.innerHTML = '';
+            stallions.forEach(s => {
+                const div = document.createElement('div');
+                div.className = 'parent-item';
+                div.onclick = (e) => {
+                    if (!e.target.classList.contains('delete-btn')) {
+                        selectStallion(s.name, div);
+                    }
+                };
+                
+                // レアリティバッジを作成
+                const rarity = s.rarity || 'ノーマル';
+                const rarityDisplay = s.hidden_params?.rarity_display || rarity;
+                const rarityClass = rarity.toLowerCase().replace('ノーマル', 'normal').replace('ウルトラレア', 'ur').replace('スーパースーパーレア', 'ssr').replace('スーパーレア', 'sr').replace('レア', 'r');
+                
+                div.innerHTML = `
+                    <h4><span class="rarity-badge ${rarityClass}">${rarityDisplay}</span> ${s.name}</h4>
+                    <p>勝利数: ${s.wins || 0}</p>
+                    <p>引退時総合値: ${(s.final_overall || s.overall || 0).toFixed(1)}</p>
+                    <p>残り生産回数: ${s.remaining_breedings || s.breeding_count || 0}</p>
+                    <button class="delete-btn" onclick="deleteBreeder('${s.name}', 'stallion')">削除</button>
+                `;
+                stallionList.appendChild(div);
+            });
+            
+            // 繁殖牝馬リストを表示
+            const mareList = document.getElementById('mare-list');
+            mareList.innerHTML = '';
+            broodmares.forEach(m => {
+                const div = document.createElement('div');
+                div.className = 'parent-item';
+                div.onclick = (e) => {
+                    if (!e.target.classList.contains('delete-btn')) {
+                        selectMare(m.name, div);
+                    }
+                };
+                
+                // レアリティバッジを作成
+                const rarity = m.rarity || 'ノーマル';
+                const rarityDisplay = m.hidden_params?.rarity_display || rarity;
+                const rarityClass = rarity.toLowerCase().replace('ノーマル', 'normal').replace('ウルトラレア', 'ur').replace('スーパースーパーレア', 'ssr').replace('スーパーレア', 'sr').replace('レア', 'r');
+                
+                div.innerHTML = `
+                    <h4><span class="rarity-badge ${rarityClass}">${rarityDisplay}</span> ${m.name}</h4>
+                    <p>勝利数: ${m.wins || 0}</p>
+                    <p>引退時総合値: ${(m.final_overall || m.overall || 0).toFixed(1)}</p>
+                    <p>残り生産回数: ${m.remaining_breedings || m.breeding_count || 0}</p>
+                    <button class="delete-btn" onclick="deleteBreeder('${m.name}', 'mare')">削除</button>
+                `;
+                mareList.appendChild(div);
+            });
+            
+            // モーダルを表示し、メインメニューも表示状態にする
+            document.getElementById('main-menu').style.display = 'flex';
+            document.getElementById('breed-modal').classList.add('show');
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showMessage('データの読み込みに失敗しました', 'error');
+        });
+}
+
+function hideBreedModal() {
+    document.getElementById('breed-modal').classList.remove('show');
+    selectedStallion = null;
+    selectedMare = null;
+    // モーダルを閉じたらメニューに戻る
+    showScreen('menu');
+}
+
+function selectStallion(name, element) {
+    selectedStallion = name;
+    document.querySelectorAll('#stallion-list .parent-item').forEach(item => {
+        item.classList.remove('selected');
+    });
+    element.classList.add('selected');
+}
+
+function selectMare(name, element) {
+    selectedMare = name;
+    document.querySelectorAll('#mare-list .parent-item').forEach(item => {
+        item.classList.remove('selected');
+    });
+    element.classList.add('selected');
+}
+
+function confirmBreed() {
+    if (!selectedStallion || !selectedMare) {
+        showMessage('種牡馬と繁殖牝馬の両方を選択してください', 'error');
+        return;
+    }
+    
+    const foalName = document.getElementById('foal-name-field').value.trim();
+    const sessionId = getSessionId();
+    
+    // 冠名設定を取得
+    loadPrefixSettings();
+    
+    const requestData = {
+        session_id: sessionId,
+        stallion: selectedStallion,
+        mare: selectedMare,
+        name: foalName
+    };
+    
+    // 仔馬名が空で冠名設定がある場合はサーバーに設定を送信
+    if (!foalName && prefixSettings.enabled) {
+        requestData.prefix = prefixSettings.prefix;
+        requestData.position = prefixSettings.position;
+    }
+    
+    fetch('/api/breed', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestData)
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => { throw err; });
+        }
+        return response.json();
+    })
+    .then(data => {
+        console.log('繁殖APIレスポンス:', data); // デバッグ用
+        if (data.session_id) {
+            setSessionId(data.session_id);
+        }
+        hideBreedModal();
+        showScreen('training');
+        updateUI(data.game_data);
+        addLog(data.message, 'success');
+        showMessage(data.message, 'success');
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        const message = error.error || '繁殖に失敗しました';
+        showMessage(message, 'error');
+    });
+}
+
+// アイテムモーダル関連
+function showItemModal() {
+    const sessionId = getSessionId();
+    
+    fetch(`/api/items?session_id=${sessionId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.session_id) {
+                setSessionId(data.session_id);
+            }
+            updateItemList(data.items);
+            document.getElementById('item-modal').style.display = 'block';
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showMessage('アイテム情報の取得に失敗しました', 'error');
+        });
+}
+
+function closeItemModal() {
+    document.getElementById('item-modal').style.display = 'none';
+}
+
+function updateItemList(items) {
+    const itemList = document.getElementById('training-partner-list');
+    itemList.innerHTML = '';
+    
+    items.forEach(item => {
+        const itemCard = document.createElement('div');
+        itemCard.className = `item-card ${item.active ? 'active' : ''}`;
+        
+        // アイテムが使用中でなく、所持数がある場合のみクリック可能
+        if (!item.active && item.count > 0) {
+            itemCard.onclick = () => toggleItem(item.id);
+            itemCard.style.cursor = 'pointer';
+        } else {
+            itemCard.style.cursor = 'default';
+            itemCard.style.opacity = item.active ? '1' : '0.5';
+        }
+        
+        let statusText = '';
+        let statusClass = '';
+        if (item.active) {
+            const remainingMinutes = item.remaining_minutes || 0;
+            const remainingHours = Math.floor(remainingMinutes / 60);
+            const remainingMins = remainingMinutes % 60;
+            if (remainingHours > 0) {
+                statusText = `効果中 (残り${remainingHours}時間${remainingMins}分)`;
+            } else {
+                statusText = `効果中 (残り${remainingMins}分)`;
+            }
+            statusClass = 'active';
+        } else if (item.count > 0) {
+            statusText = `所持数: ${item.count}`;
+            statusClass = 'available';
+        } else {
+            statusText = '所持していません';
+            statusClass = 'used';
+        }
+        
+        itemCard.innerHTML = `
+            <div class="item-name">${item.name}</div>
+            <div class="item-description">${item.description || item.effect || ''}</div>
+            <div class="item-status ${statusClass}">${statusText}</div>
+        `;
+        
+        itemList.appendChild(itemCard);
+    });
+}
+
+function toggleItem(itemId) {
+    const sessionId = getSessionId();
+    
+    fetch('/api/use_item', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            session_id: sessionId,
+            item_id: itemId
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.session_id) {
+            setSessionId(data.session_id);
+        }
+        updateItemList(data.items);
+        addLog(data.message, data.success ? 'success' : 'warning');
+        showMessage(data.message, data.success ? 'success' : 'warning');
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showMessage('アイテム使用に失敗しました', 'error');
+    });
+}
+
+// 繁殖馬削除関数
+function deleteBreeder(horseName, horseType) {
+    if (!confirm(`${horseName}を削除しますか？`)) {
+        return;
+    }
+    
+    const sessionId = getSessionId();
+    
+    fetch('/api/delete_breeder', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            session_id: sessionId,
+            name: horseName,
+            type: horseType
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.session_id) {
+            setSessionId(data.session_id);
+        }
+        showMessage(data.message, 'success');
+        // 繁殖モーダルを再表示
+        showBreedModal();
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showMessage('削除に失敗しました', 'error');
+    });
+}
+
+// 馬名自動生成関数（冠名対応）
+function generateHorseName(inputFieldId) {
+    loadPrefixSettings();
+    
+    let apiUrl = '/api/generate_horse_name';
+    const params = new URLSearchParams();
+    
+    // 冠名設定がある場合はパラメータに追加
+    if (prefixSettings.enabled && prefixSettings.prefix) {
+        params.append('prefix', prefixSettings.prefix);
+        params.append('position', prefixSettings.position);
+    }
+    
+    if (params.toString()) {
+        apiUrl += '?' + params.toString();
+    }
+    
+    fetch(apiUrl)
+        .then(response => response.json())
+        .then(data => {
+            if (data.name) {
+                document.getElementById(inputFieldId).value = data.name;
+            } else {
+                showMessage('馬名の生成に失敗しました', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error generating name:', error);
+            showMessage('馬名の生成に失敗しました', 'error');
+        });
+}
+
+// 冠名設定機能
+let prefixSettings = {
+    prefix: '',
+    position: 'first',
+    enabled: false
+};
+
+// 冠名設定のロード
+function loadPrefixSettings() {
+    const saved = localStorage.getItem('keiba_prefix_settings');
+    if (saved) {
+        prefixSettings = JSON.parse(saved);
+    }
+}
+
+// 冠名設定の保存
+function savePrefixSettingsToStorage() {
+    localStorage.setItem('keiba_prefix_settings', JSON.stringify(prefixSettings));
+}
+
+// 冠名設定モーダル表示
+function showPrefixModal() {
+    loadPrefixSettings();
+    
+    const modal = document.getElementById('prefix-modal');
+    const prefixInput = document.getElementById('prefix-text');
+    const positionRadios = document.querySelectorAll('input[name="prefix-position"]');
+    
+    // 現在の設定を反映
+    prefixInput.value = prefixSettings.prefix;
+    positionRadios.forEach(radio => {
+        radio.checked = radio.value === prefixSettings.position;
+    });
+    
+    // イベントリスナー設定
+    setupPrefixModalEvents();
+    updatePrefixPreview();
+    
+    modal.style.display = 'block';
+}
+
+// 冠名設定モーダル非表示
+function hidePrefixModal() {
+    document.getElementById('prefix-modal').style.display = 'none';
+}
+
+// 冠名設定モーダルのイベント設定
+function setupPrefixModalEvents() {
+    const prefixInput = document.getElementById('prefix-text');
+    const positionRadios = document.querySelectorAll('input[name="prefix-position"]');
+    
+    // 文字数カウンター更新
+    prefixInput.addEventListener('input', function() {
+        updateCharCounter();
+        updatePrefixPreview();
+    });
+    
+    // ラジオボタン変更
+    positionRadios.forEach(radio => {
+        radio.addEventListener('change', updatePrefixPreview);
+    });
+}
+
+// 文字数カウンター更新
+function updateCharCounter() {
+    const prefixInput = document.getElementById('prefix-text');
+    const charCount = document.getElementById('char-count');
+    const length = prefixInput.value.length;
+    
+    charCount.textContent = length;
+    
+    // 文字数に応じて色を変更
+    if (length < 2) {
+        charCount.style.color = '#e53e3e';
+    } else if (length > 5) {
+        charCount.style.color = '#e53e3e';
+    } else {
+        charCount.style.color = '#38a169';
+    }
+}
+
+// プレビュー更新
+function updatePrefixPreview() {
+    const prefixInput = document.getElementById('prefix-text');
+    const positionRadios = document.querySelectorAll('input[name="prefix-position"]');
+    const preview = document.getElementById('prefix-preview');
+    
+    const prefix = prefixInput.value.trim();
+    const position = Array.from(positionRadios).find(radio => radio.checked)?.value || 'first';
+    
+    if (!prefix) {
+        preview.textContent = '冠名を入力してください';
+        preview.classList.remove('has-content');
+        return;
+    }
+    
+    // サンプル馬名でプレビュー
+    const sampleNames = ['キング', 'クイーン', 'レジェンド', 'チャンピオン'];
+    const sampleName = sampleNames[Math.floor(Math.random() * sampleNames.length)];
+    
+    let previewName;
+    if (position === 'first') {
+        previewName = prefix + sampleName;
+    } else {
+        previewName = sampleName + prefix;
+    }
+    
+    preview.textContent = `例: ${previewName}`;
+    preview.classList.add('has-content');
+}
+
+// 冠名設定保存
+function savePrefixSettings() {
+    const prefixInput = document.getElementById('prefix-text');
+    const positionRadios = document.querySelectorAll('input[name="prefix-position"]');
+    
+    const prefix = prefixInput.value.trim();
+    const position = Array.from(positionRadios).find(radio => radio.checked)?.value || 'first';
+    
+    // バリデーション
+    if (prefix && (prefix.length < 2 || prefix.length > 5)) {
+        showMessage('冠名は2文字以上5文字以内で入力してください', 'error');
+        return;
+    }
+    
+    // 設定を更新
+    prefixSettings.prefix = prefix;
+    prefixSettings.position = position;
+    prefixSettings.enabled = prefix.length > 0;
+    
+    // ローカルストレージに保存
+    savePrefixSettingsToStorage();
+    
+    // 成功メッセージ
+    if (prefix) {
+        showMessage(`冠名「${prefix}」を${position === 'first' ? '前半' : '後半'}に設定しました`, 'success');
+    } else {
+        showMessage('冠名設定をクリアしました', 'success');
+    }
+    
+    hidePrefixModal();
+}
+
+</script>

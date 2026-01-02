@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>競馬育成ゲーム</title>
+    {% include 'partials/_styles.html' %}
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏇 競馬育成ゲーム</h1>
+        </header>
+
+        <main>
+            <!-- メインメニュー画面 -->
+            <div id="main-menu" class="menu-screen">
+                <div class="menu-container">
+                    <h2 class="menu-title">🏇 メインメニュー</h2>
+                    <div class="menu-buttons">
+                        <button class="menu-btn" onclick="showScreen('training')">
+                            <div class="menu-btn-icon">🏋️</div>
+                            <div class="menu-btn-text">育成する</div>
+                            <div class="menu-btn-desc">馬を調教・レースに出走</div>
+                        </button>
+                        <button class="menu-btn" onclick="showScreen('buy')">
+                            <div class="menu-btn-icon">🐴</div>
+                            <div class="menu-btn-text">馬を購入</div>
+                            <div class="menu-btn-desc">新しい馬を購入する</div>
+                        </button>
+                        <button class="menu-btn" onclick="showScreen('breed')">
+                            <div class="menu-btn-icon">🌸</div>
+                            <div class="menu-btn-text">生産する</div>
+                            <div class="menu-btn-desc">繁殖で仔馬を生産</div>
+                        </button>
+                        <button class="menu-btn" onclick="showItemModal()">
+                            <div class="menu-btn-icon">💼</div>
+                            <div class="menu-btn-text">アイテム</div>
+                            <div class="menu-btn-desc">調教パートナーを管理</div>
+                        </button>
+                        <button class="menu-btn" onclick="showScreen('settings')">
+                            <div class="menu-btn-icon">⚙️</div>
+                            <div class="menu-btn-text">設定</div>
+                            <div class="menu-btn-desc">ゲーム設定を変更</div>
+                        </button>
+                    </div>
+                    <div style="text-align: center; margin-top: 30px;">
+                        <button class="reset-btn" onclick="console.log('Reset button clicked'); resetGame();">🔄 ゲームリセット</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 馬購入モーダル -->
+            <div id="buy-horse-modal" class="modal">
+                <div class="modal-content">
+                    <h2>🐴 馬を購入</h2>
+                    <p class="modal-description">馬のタイプを選んで購入してください。すべてのタイプは能力50からスタートします。</p>
+                    
+                    <div class="horse-options">
+                        <div class="horse-option" onclick="selectHorseType('スピード')">
+                            <h3>⚡ スピードタイプ</h3>
+                            <p class="description">スピード重視の馬</p>
+                        </div>
+                        <div class="horse-option" onclick="selectHorseType('スタミナ')">
+                            <h3>💨 スタミナタイプ</h3>
+                            <p class="description">スタミナ重視の馬</p>
+                        </div>
+                        <div class="horse-option" onclick="selectHorseType('バランス')">
+                            <h3>⚖️ バランスタイプ</h3>
+                            <p class="description">バランス型の馬</p>
+                        </div>
+                    </div>
+                    
+                    <div class="horse-name-input">
+                        <label for="horse-name-field">馬名:</label>
+                        <div class="name-input-group">
+                            <input type="text" id="horse-name-field" placeholder="サラブレッド" maxlength="20">
+                            <button type="button" class="generate-name-btn" onclick="generateHorseName('horse-name-field')">🎲 自動生成</button>
+                        </div>
+                    </div>
+                    
+                    <div class="modal-buttons">
+                        <button class="btn-buy" id="confirm-buy-btn" onclick="confirmBuyHorse()">購入</button>
+                        <button class="btn-cancel" onclick="hideBuyHorseModal()">キャンセル</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 繁殖モーダル -->
+            <div id="breed-modal" class="modal">
+                <div class="modal-content">
+                    <h2>🌸 繁殖</h2>
+                    <p class="modal-description">種牡馬と繁殖牝馬を選択してください。費用: 50,000円</p>
+                    
+                    <div class="breed-selection">
+                        <div class="breed-group">
+                            <h3>種牡馬 (父)</h3>
+                            <div id="stallion-list" class="parent-list"></div>
+                        </div>
+                        <div class="breed-group">
+                            <h3>繁殖牝馬 (母)</h3>
+                            <div id="mare-list" class="parent-list"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="horse-name-input">
+                        <label for="foal-name-field">仔馬の名前:</label>
+                        <div class="name-input-group">
+                            <input type="text" id="foal-name-field" placeholder="" maxlength="20">
+                            <button type="button" class="generate-name-btn" onclick="generateHorseName('foal-name-field')">🎲 自動生成</button>
+                        </div>
+                    </div>
+                    
+                    <div class="modal-buttons">
+                        <button class="btn-buy" onclick="confirmBreed()">繁殖</button>
+                        <button class="btn-cancel" onclick="hideBreedModal()">キャンセル</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- レース選択モーダル -->
+            <div id="race-modal" class="modal">
+                <div class="modal-content">
+                    <h2>🏁 レース選択</h2>
+                    <p class="modal-description">出走するレースを選択してください</p>
+                    
+                    <!-- ステップ1: レース条件選択 -->
+                    <div id="race-condition-step" class="race-step">
+                        <h3>レース条件を選択</h3>
+                        <div id="race-list" class="race-list">
+                            <!-- レース一覧がJavaScriptで動的に生成される -->
+                        </div>
+                    </div>
+                    
+                    <!-- ステップ2: 距離選択 -->
+                    <div id="race-distance-step" class="race-step" style="display: none;">
+                        <h3>レース距離を選択</h3>
+                        <p class="step-description">以下の距離から選択してください</p>
+                        <div id="distance-list" class="distance-list">
+                            <!-- 距離選択肢がJavaScriptで動的に生成される -->
+                        </div>
+                        <div class="step-buttons">
+                            <button class="btn-secondary" onclick="backToRaceConditions()">戻る</button>
+                        </div>
+                    </div>
+                    
+                    <div class="modal-buttons">
+                        <button class="btn-cancel" onclick="closeRaceModal()">キャンセル</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- アイテムモーダル -->
+            <div id="item-modal" class="modal">
+                <div class="modal-content">
+                    <h2>💼 アイテム</h2>
+                    <p class="modal-description">調教パートナーを管理してください</p>
+                    
+                    <div class="item-section">
+                        <h3>🤝 調教パートナー</h3>
+                        <div id="training-partner-list" class="item-list">
+                            <!-- アイテム一覧がJavaScriptで動的に生成される -->
+                        </div>
+                    </div>
+                    
+                    <div class="modal-buttons">
+                        <button class="btn-cancel" onclick="closeItemModal()">閉じる</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="screen" id="training-screen" style="display: none;">
+                <div class="screen-header">
+                    <h1>🏇 トレーニング</h1>
+                    <button class="back-btn" onclick="showScreen('menu')">← メニューに戻る</button>
+                </div>
+                
+                <div class="training-layout">
+                    <!-- 左側: 馬の情報パネル -->
+                    <div class="left-panel">
+                        <div class="panel horse-panel">
+                            <h2>🐴 <span id="horse-name">サラブレッド</span> <span id="horse-gender" class="gender-badge"></span></h2>
+                            <div class="horse-info">
+                                <span>🏆 <span id="race-record">0勝/0戦</span></span>
+                                <span>🏇 <span id="race-class">新馬戦</span></span>
+                            </div>
+                            
+                            <div class="horse-actions" style="display: none;">
+                                <button class="retire-btn" onclick="retireHorse()">🌅 引退させる</button>
+                            </div>
+                    
+                            <div class="stats">
+                                <h3>能力値</h3>
+                                <div class="stat-item">
+                                    <span class="stat-label">スピード</span>
+                                    <div class="stat-bar">
+                                        <div class="stat-fill speed" id="speed-bar" style="width: 50%"></div>
+                                        <span class="stat-value" id="speed-value">50</span>
+                                    </div>
+                                </div>
+                                <div class="stat-item">
+                                    <span class="stat-label">スタミナ</span>
+                                    <div class="stat-bar">
+                                        <div class="stat-fill stamina" id="stamina-bar" style="width: 50%"></div>
+                                        <span class="stat-value" id="stamina-value">50</span>
+                                    </div>
+                                </div>
+                                <div class="stat-item">
+                                    <span class="stat-label">コーナー</span>
+                                    <div class="stat-bar">
+                                        <div class="stat-fill corner" id="corner-bar" style="width: 50%"></div>
+                                        <span class="stat-value" id="corner-value">50</span>
+                                    </div>
+                                </div>
+                                <div class="stat-item">
+                                    <span class="stat-label">馬群突破</span>
+                                    <div class="stat-bar">
+                                        <div class="stat-fill breakthrough" id="breakthrough-bar" style="width: 50%"></div>
+                                        <span class="stat-value" id="breakthrough-value">50</span>
+                                    </div>
+                                </div>
+                                <div class="stat-item">
+                                    <span class="stat-label">勝負根性</span>
+                                    <div class="stat-bar">
+                                        <div class="stat-fill fighting-spirit" id="fighting-spirit-bar" style="width: 50%"></div>
+                                        <span class="stat-value" id="fighting-spirit-value">50</span>
+                                    </div>
+                                </div>
+                                <div class="stat-item">
+                                    <span class="stat-label">瞬発力</span>
+                                    <div class="stat-bar">
+                                        <div class="stat-fill burst" id="burst-bar" style="width: 50%"></div>
+                                        <span class="stat-value" id="burst-value">50</span>
+                                    </div>
+                                </div>
+                                <div class="stat-item total-stat">
+                                    <span class="stat-label">総合値</span>
+                                    <div class="total-value" id="total-value">300</div>
+                                </div>
+                            </div>
+
+                            <!-- 隠しパラメータ表示 -->
+                            <div class="hidden-params">
+                                <h3>📊 隠しパラメータ</h3>
+                                <div class="hidden-param-item">
+                                    <span class="param-label">レアリティ:</span>
+                                    <span class="rarity-badge" id="rarity-display">ノーマル</span>
+                                </div>
+
+                                <div class="hidden-param-item">
+                                    <span class="param-label">基本総合力:</span>
+                                    <span id="base-overall-display">3.0</span>
+                                </div>
+                                <div class="hidden-param-item">
+                                    <span class="param-label">総合力ボーナス:</span>
+                                    <span id="bonus-display">+0</span>
+                                </div>
+                                <div class="hidden-param-item">
+                                    <span class="param-label">実効総合力:</span>
+                                    <span id="effective-overall-display" style="font-weight: bold; color: #4CAF50;">3.0</span>
+                                </div>
+                                <div class="hidden-param-item">
+
+                                </div>
+                            </div>
+
+                            <div class="race-info">
+                                <h3>レース成績</h3>
+                                <div class="race-stats">
+                                    <span>出走回数: <span id="race-count">0</span>/30回</span>
+                                    <span>調教可能: <span id="can-train">はい</span></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 右側: トレーニングとレース -->
+                    <div class="right-panel">
+                        <div class="panel training-panel">
+                    <h2>🏋️ トレーニング</h2>
+                    <div class="training-buttons">
+                        <button class="training-btn speed-btn" onclick="train('スピード')">
+                            <strong>スピード練習</strong>
+                            <small>スピード+8, 瞬発力+2</small>
+                        </button>
+                        <button class="training-btn stamina-btn" onclick="train('スタミナ')">
+                            <strong>スタミナ練習</strong>
+                            <small>スタミナ+8, スピード+2</small>
+                        </button>
+                        <button class="training-btn corner-btn" onclick="train('コーナー')">
+                            <strong>コーナー練習</strong>
+                            <small>コーナー+8, 馬群突破+2</small>
+                        </button>
+                        <button class="training-btn breakthrough-btn" onclick="train('馬群突破')">
+                            <strong>馬群突破練習</strong>
+                            <small>馬群突破+8, コーナー+2</small>
+                        </button>
+                        <button class="training-btn fighting-spirit-btn" onclick="train('勝負根性')">
+                            <strong>勝負根性練習</strong>
+                            <small>勝負根性+8, 瞬発力+2</small>
+                        </button>
+                        <button class="training-btn burst-btn" onclick="train('瞬発力')">
+                            <strong>瞬発力練習</strong>
+                            <small>瞬発力+8, 勝負根性+2</small>
+                        </button>
+                    </div>
+
+                    <div class="race-section">
+                        <h3>🏁 レース</h3>
+                        <button class="race-btn" onclick="showRaceModal()">レースに出走</button>
+                        <p class="race-info">30回まで出走可能</p>
+                    </div>
+
+                    <!-- ログパネル -->
+                    <div class="panel log-panel">
+                        <h2>📝 ログ</h2>
+                        <div id="log" class="log-content"></div>
+                    </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 設定画面 -->
+            <div id="settings" class="screen" style="display: none;">
+                <div class="screen-header">
+                    <button class="back-btn" onclick="showScreen('main-menu')">← メニューに戻る</button>
+                    <h1>⚙️ 設定</h1>
+                </div>
+                <div class="screen-content">
+                    <div class="settings-container">
+                        <h2 class="settings-title">ゲーム設定</h2>
+                        <div class="settings-buttons">
+                            <button class="settings-btn" onclick="showPrefixModal()">
+                                <div class="settings-btn-icon">👑</div>
+                                <div class="settings-btn-text">冠名設定</div>
+                                <div class="settings-btn-desc">馬名の冠名を設定</div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 冠名設定モーダル -->
+            <div id="prefix-modal" class="modal">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3>👑 冠名設定</h3>
+                        <span class="close" onclick="hidePrefixModal()">&times;</span>
+                    </div>
+                    <div class="modal-body">
+                        <div class="prefix-form">
+                            <div class="form-group">
+                                <label for="prefix-text">冠名（2文字以上5文字以内）:</label>
+                                <input type="text" id="prefix-text" class="form-input" maxlength="5" placeholder="例: サクラ、ダイヤ">
+                                <div class="char-counter">
+                                    <span id="char-count">0</span>/5文字
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>配置位置:</label>
+                                <div class="radio-group">
+                                    <label class="radio-label">
+                                        <input type="radio" name="prefix-position" value="first" checked>
+                                        <span class="radio-custom"></span>
+                                        前半に付ける（例: サクラキング）
+                                    </label>
+                                    <label class="radio-label">
+                                        <input type="radio" name="prefix-position" value="second">
+                                        <span class="radio-custom"></span>
+                                        後半に付ける（例: キングサクラ）
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>プレビュー:</label>
+                                <div class="preview-area" id="prefix-preview">
+                                    冠名を入力してください
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="hidePrefixModal()">キャンセル</button>
+                        <button class="btn btn-primary" onclick="savePrefixSettings()">設定保存</button>
+                    </div>
+                </div>
+            </div>
+
+        <div id="message" class="message hidden"></div>
+    </div>
+
+    {% include 'partials/_scripts.html' %}
+</body>
+</html>
